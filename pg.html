@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <title>PG 수수료 & KYT/가스비 계산기</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #0f172a;
+            color: #e5e7eb;
+        }
+        h1 {
+            margin-bottom: 4px;
+            font-size: 22px;
+        }
+        h2 {
+            font-size: 18px;
+            margin-top: 24px;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            color: #9ca3af;
+            margin-bottom: 20px;
+            font-size: 13px;
+        }
+        .container {
+            max-width: 1080px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 20px;
+        }
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+        .card {
+            background: rgba(15, 23, 42, 0.95);
+            border-radius: 16px;
+            padding: 18px 20px;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.7);
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 10px;
+        }
+        .badge {
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            color: #9ca3af;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px 16px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            font-size: 13px;
+        }
+        label {
+            color: #d1d5db;
+        }
+        .hint {
+            font-size: 11px;
+            color: #9ca3af;
+        }
+        input {
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid #1f2937;
+            background: #020617;
+            color: #e5e7eb;
+            font-size: 13px;
+            outline: none;
+        }
+        input:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+        }
+        .result-main {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .metric {
+            background: rgba(15, 23, 42, 0.9);
+            border-radius: 12px;
+            padding: 10px 12px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+        }
+        .metric-label {
+            font-size: 11px;
+            color: #9ca3af;
+            margin-bottom: 4px;
+        }
+        .metric-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .metric-sub {
+            font-size: 11px;
+            color: #9ca3af;
+            margin-top: 4px;
+        }
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 6px;
+        }
+        .table th,
+        .table td {
+            padding: 6px 4px;
+            border-bottom: 1px solid rgba(31, 41, 55, 0.9);
+            text-align: right;
+        }
+        .table th:first-child,
+        .table td:first-child {
+            text-align: left;
+        }
+        .table th {
+            color: #9ca3af;
+            font-weight: 500;
+            background: rgba(15, 23, 42, 0.9);
+        }
+        .table tfoot td {
+            border-top: 1px solid rgba(148, 163, 184, 0.5);
+            font-weight: 600;
+        }
+        .profit-positive {
+            color: #4ade80;
+        }
+        .profit-negative {
+            color: #f97373;
+        }
+        .pill-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+            font-size: 11px;
+        }
+        .pill {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            color: #9ca3af;
+        }
+        .small {
+            font-size: 11px;
+            color: #9ca3af;
+            margin-top: 6px;
+            line-height: 1.5;
+        }
+        ul.formula-list {
+            padding-left: 14px;
+            margin: 4px 0 0;
+        }
+        ul.formula-list li {
+            margin-bottom: 2px;
+        }
+    </style>
+</head>
+<body>
+<h1>PG 수수료·KYT·집금 가스비 계산기</h1>
+<div class="subtitle">
+    일 매출, 건당 금액, 수수료율, KYT 단가, 집금 가스비, 주소 개수를 바꾸면
+    <strong>일·월·연 단위</strong>로 손익이 바로 계산됩니다.
+</div>
+
+<div class="container">
+    <!-- 입력 카드 -->
+    <div class="card">
+        <div class="card-header">
+            <h2>입력값</h2>
+            <span class="badge">INPUT</span>
+        </div>
+
+        <div class="pill-row">
+            <div class="pill">1일 기준 계산</div>
+            <div class="pill">입금주소 재활용</div>
+            <div class="pill">집금은 주소 수만큼 1일 1회</div>
+            <div class="pill">KYT는 결제 1건당 1회</div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+            <div class="form-group">
+                <label for="dailyTxCount">하루 총 결제 건수</label>
+                <input id="dailyTxCount" type="number" value="1000" min="1" />
+                <div class="hint">예: 1000건</div>
+            </div>
+            <div class="form-group">
+                <label for="amountPerTx">결제 1건 금액 (원)</label>
+                <input id="amountPerTx" type="number" value="100000" min="1" />
+                <div class="hint">예: 100,000원</div>
+            </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+            <div class="form-group">
+                <label for="feeRate">수수료율 (%)</label>
+                <input id="feeRate" type="number" value="1" step="0.01" min="0" />
+                <div class="hint">예: 1% (0.8~1.5% 등)</div>
+            </div>
+            <div class="form-group">
+                <label for="kytCost">KYT 비용 / 결제 1건 (원)</label>
+                <input id="kytCost" type="number" value="200" step="1" min="0" />
+                <div class="hint">예: 200원</div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="gasCost">집금 1 TX 가스비 (원)</label>
+                <input id="gasCost" type="number" value="3000" step="10" min="0" />
+                <div class="hint">예: 3,000원 (ETH 기준)</div>
+            </div>
+            <div class="form-group">
+                <label for="addressCount">하루 사용 주소 개수</label>
+                <input id="addressCount" type="number" value="20" min="1" />
+                <div class="hint">동시 처리 + 여유 감안 (예: 20~30개)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 결과 카드 -->
+    <div class="card">
+        <div class="card-header">
+            <h2>결과</h2>
+            <span class="badge">OUTPUT</span>
+        </div>
+
+        <div class="result-main">
+            <div class="metric">
+                <div class="metric-label">하루 총 매출(결제 금액)</div>
+                <div id="dailySalesMetric" class="metric-value">0원</div>
+                <div id="dailySalesDesc" class="metric-sub"></div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">하루 순이익</div>
+                <div id="dailyProfit" class="metric-value profit-positive">0원</div>
+                <div id="dailyProfitDesc" class="metric-sub"></div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">결제 1건당 순이익</div>
+                <div id="profitPerTx" class="metric-value profit-positive">0원</div>
+                <div id="profitPerTxDesc" class="metric-sub"></div>
+            </div>
+        </div>
+
+        <!-- 일일 상세 -->
+        <table class="table">
+            <thead>
+            <tr>
+                <th>항목</th>
+                <th>단가 / 비율</th>
+                <th>1일 기준 금액</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <td>총 매출(결제 금액)</td>
+                <td>-</td>
+                <td id="dailySalesCell">0원</td>
+            </tr>
+            <tr>
+                <td>수수료 수익</td>
+                <td id="feeRateCell">0%</td>
+                <td id="dailyRevenueCell">0원</td>
+            </tr>
+            <tr>
+                <td>KYT 비용</td>
+                <td id="kytUnitCell">0원 /건</td>
+                <td id="kytDailyCell">0원</td>
+            </tr>
+            <tr>
+                <td>집금 가스비</td>
+                <td id="gasUnitCell">0원 /TX</td>
+                <td id="gasDailyCell">0원</td>
+            </tr>
+            </tbody>
+            <tfoot>
+            <tr>
+                <td>총비용</td>
+                <td></td>
+                <td id="totalCostCell">0원</td>
+            </tr>
+            </tfoot>
+        </table>
+
+        <!-- 월/연 합계 -->
+        <h2 style="margin-top:16px; font-size:14px;">월/연 합계</h2>
+        <table class="table">
+            <thead>
+            <tr>
+                <th>항목</th>
+                <th>1일</th>
+                <th>월(30일)</th>
+                <th>연(365일)</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <td>총 매출</td>
+                <td id="dailySalesCell2">0원</td>
+                <td id="monthlySalesCell">0원</td>
+                <td id="yearlySalesCell">0원</td>
+            </tr>
+            <tr>
+                <td>수수료 수익</td>
+                <td id="dailyRevenueCell2">0원</td>
+                <td id="monthlyRevenueCell">0원</td>
+                <td id="yearlyRevenueCell">0원</td>
+            </tr>
+            <tr>
+                <td>KYT 비용</td>
+                <td id="dailyKytCell2">0원</td>
+                <td id="monthlyKytCell">0원</td>
+                <td id="yearlyKytCell">0원</td>
+            </tr>
+            <tr>
+                <td>집금 가스비</td>
+                <td id="dailyGasCell2">0원</td>
+                <td id="monthlyGasCell">0원</td>
+                <td id="yearlyGasCell">0원</td>
+            </tr>
+            <tr>
+                <td><strong>순이익</strong></td>
+                <td id="dailyProfitCell2">0원</td>
+                <td id="monthlyProfitCell">0원</td>
+                <td id="yearlyProfitCell">0원</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="small">
+            <div id="addressInfo"></div>
+            <br />
+            <strong>계산 공식</strong>
+            <ul class="formula-list">
+                <li>총 매출(1일) = 하루 총 결제 건수 × 결제 1건 금액</li>
+                <li>수수료 수익(1일) = 총 매출 × 수수료율(%)</li>
+                <li>KYT 비용(1일) = 하루 총 결제 건수 × KYT 단가</li>
+                <li>집금 가스비(1일) = 사용 주소 개수 × 집금 1 TX 가스비</li>
+                <li>순이익(1일) = 수수료 수익 – (KYT 비용 + 집금 가스비)</li>
+                <li>월/연 합계 = 1일 값 × 30일 / 365일 (단순 환산)</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    function formatNumber(n) {
+        if (!isFinite(n)) return "0";
+        return n.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
+    }
+
+    function formatCurrency(n) {
+        return formatNumber(Math.round(n)) + "원";
+    }
+
+    function recalc() {
+        const dailyTxCount = Number(document.getElementById("dailyTxCount").value) || 0;
+        const amountPerTx = Number(document.getElementById("amountPerTx").value) || 0;
+        const feeRate = Number(document.getElementById("feeRate").value) || 0;
+        const kytCost = Number(document.getElementById("kytCost").value) || 0;
+        const gasCost = Number(document.getElementById("gasCost").value) || 0;
+        const addressCount = Number(document.getElementById("addressCount").value) || 0;
+
+        // 기본 계산 (1일 기준)
+        const dailySales = dailyTxCount * amountPerTx;              // 총 매출
+        const revenuePerTx = amountPerTx * (feeRate / 100);         // 건당 수수료 수익
+        const dailyRevenue = revenuePerTx * dailyTxCount;           // 수수료 수익(1일)
+        const kytDaily = dailyTxCount * kytCost;                    // KYT 비용(1일)
+        const gasDaily = addressCount * gasCost;                    // 집금 가스비(1일)
+        const totalCost = kytDaily + gasDaily;                      // 총비용(1일)
+        const dailyProfit = dailyRevenue - totalCost;               // 순이익(1일)
+        const profitPerTx = dailyTxCount > 0 ? dailyProfit / dailyTxCount : 0;
+
+        // 월/연 환산
+        const monthlySales = dailySales * 30;
+        const yearlySales = dailySales * 365;
+        const monthlyRevenue = dailyRevenue * 30;
+        const yearlyRevenue = dailyRevenue * 365;
+        const monthlyKyt = kytDaily * 30;
+        const yearlyKyt = kytDaily * 365;
+        const monthlyGas = gasDaily * 30;
+        const yearlyGas = gasDaily * 365;
+        const monthlyProfit = dailyProfit * 30;
+        const yearlyProfit = dailyProfit * 365;
+
+        // 메인 메트릭
+        const dailyProfitEl = document.getElementById("dailyProfit");
+        const profitPerTxEl = document.getElementById("profitPerTx");
+        const dailySalesMetricEl = document.getElementById("dailySalesMetric");
+
+        dailySalesMetricEl.textContent = formatCurrency(dailySales);
+        dailyProfitEl.textContent = formatCurrency(dailyProfit);
+        profitPerTxEl.textContent = formatCurrency(profitPerTx);
+
+        const profitClass = dailyProfit >= 0 ? "profit-positive" : "profit-negative";
+        dailyProfitEl.className = "metric-value " + profitClass;
+        profitPerTxEl.className = "metric-value " + profitClass;
+
+        document.getElementById("dailySalesDesc").textContent =
+            "하루 " + formatNumber(dailyTxCount) + "건 × " + formatCurrency(amountPerTx) + " 기준";
+        document.getElementById("dailyProfitDesc").textContent =
+            "1일 기준 순이익 (월·연 환산은 아래 표 참고)";
+        document.getElementById("profitPerTxDesc").textContent =
+            "결제 1건당 순이익";
+
+        // 1일 상세 테이블
+        document.getElementById("dailySalesCell").textContent = formatCurrency(dailySales);
+        document.getElementById("feeRateCell").textContent = feeRate.toFixed(2) + "%";
+        document.getElementById("dailyRevenueCell").textContent = formatCurrency(dailyRevenue);
+        document.getElementById("kytUnitCell").textContent =
+            formatNumber(kytCost) + "원 /건";
+        document.getElementById("kytDailyCell").textContent = formatCurrency(kytDaily);
+        document.getElementById("gasUnitCell").textContent =
+            formatNumber(gasCost) + "원 /TX";
+        document.getElementById("gasDailyCell").textContent = formatCurrency(gasDaily);
+        document.getElementById("totalCostCell").textContent = formatCurrency(totalCost);
+
+        // 월/연 합계 테이블
+        document.getElementById("dailySalesCell2").textContent = formatCurrency(dailySales);
+        document.getElementById("monthlySalesCell").textContent = formatCurrency(monthlySales);
+        document.getElementById("yearlySalesCell").textContent = formatCurrency(yearlySales);
+
+        document.getElementById("dailyRevenueCell2").textContent = formatCurrency(dailyRevenue);
+        document.getElementById("monthlyRevenueCell").textContent = formatCurrency(monthlyRevenue);
+        document.getElementById("yearlyRevenueCell").textContent = formatCurrency(yearlyRevenue);
+
+        document.getElementById("dailyKytCell2").textContent = formatCurrency(kytDaily);
+        document.getElementById("monthlyKytCell").textContent = formatCurrency(monthlyKyt);
+        document.getElementById("yearlyKytCell").textContent = formatCurrency(yearlyKyt);
+
+        document.getElementById("dailyGasCell2").textContent = formatCurrency(gasDaily);
+        document.getElementById("monthlyGasCell").textContent = formatCurrency(monthlyGas);
+        document.getElementById("yearlyGasCell").textContent = formatCurrency(yearlyGas);
+
+        document.getElementById("dailyProfitCell2").textContent = formatCurrency(dailyProfit);
+        document.getElementById("monthlyProfitCell").textContent = formatCurrency(monthlyProfit);
+        document.getElementById("yearlyProfitCell").textContent = formatCurrency(yearlyProfit);
+
+        // 집금 정보 문구
+        document.getElementById("addressInfo").textContent =
+            "· 집금 가스비(1일) = 주소 " +
+            formatNumber(addressCount) +
+            "개 × " +
+            formatNumber(gasCost) +
+            "원 = " +
+            formatCurrency(gasDaily);
+    }
+
+    const ids = [
+        "dailyTxCount",
+        "amountPerTx",
+        "feeRate",
+        "kytCost",
+        "gasCost",
+        "addressCount"
+    ];
+    ids.forEach(function (id) {
+        document.getElementById(id).addEventListener("input", recalc);
+    });
+
+    recalc();
+</script>
+</body>
+</html>
